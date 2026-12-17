@@ -100,6 +100,13 @@ export enum EAuthenticationErrorCodes {
   ADMIN_USER_DEACTIVATED = "5190",
   // Rate limit
   RATE_LIMIT_EXCEEDED = "5900",
+  // Custom OIDC & LDAP
+  OIDC_NOT_CONFIGURED = "5200",
+  OIDC_OAUTH_PROVIDER_ERROR = "5201",
+  OIDC_EMAIL_REQUIRED = "5202",
+  LDAP_NOT_CONFIGURED = "5203",
+  LDAP_AUTHENTICATION_FAILED = "5204",
+  LDAP_EMAIL_REQUIRED = "5205",
 }
 
 export type TAuthErrorInfo = {
@@ -121,9 +128,9 @@ export const withNextPath = (href: string): string => {
 };
 
 // TODO: move all error messages to translation files
-const errorCodeMessages: {
-  [key in EAuthenticationErrorCodes]: { title: string; message: (email?: string) => ReactNode };
-} = {
+const errorCodeMessages: Partial<
+  Record<EAuthenticationErrorCodes, { title: string; message: (email?: string) => ReactNode }>
+> = {
   // global
   [EAuthenticationErrorCodes.INSTANCE_NOT_CONFIGURED]: {
     title: `Instance not configured`,

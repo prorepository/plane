@@ -6,7 +6,13 @@
 
 import { API_BASE_URL } from "@plane/constants";
 // types
-import type { ICsrfTokenData, IEmailCheckData, IEmailCheckResponse } from "@plane/types";
+import type {
+  ICsrfTokenData,
+  IEmailCheckData,
+  IEmailCheckResponse,
+  ILDAPSignInData,
+  ILDAPSignInResponse,
+} from "@plane/types";
 // services
 import { APIService } from "../api.service";
 
@@ -100,6 +106,36 @@ export class AuthService extends APIService {
   }
 
   /**
+   * Authenticates a user against LDAP / Active Directory with CSRF protection
+   * matching the native sign-in endpoint.
+   */
+  async ldapSignIn(data: ILDAPSignInData, csrfToken?: string): Promise<ILDAPSignInResponse> {
+    let token = csrfToken;
+    if (!token) {
+      const csrfData = await this.requestCSRFToken();
+      token = csrfData?.csrf_token;
+    }
+
+    return this.post("/auth/ldap/", data, {
+      headers: token
+        ? {
+            "X-CSRFTOKEN": token,
+          }
+        : {},
+      validateStatus: null,
+    })
+      .then((response) => {
+        if (response.status >= 400) {
+          throw response?.data;
+        }
+        return response?.data;
+      })
+      .catch((error) => {
+        throw error?.response?.data ?? error;
+      });
+  }
+
+  /**
    * Performs user sign out by submitting a form with CSRF token
    * Creates and submits a form dynamically to handle the sign-out process
    * @param {string} baseUrl - Base URL for the sign-out endpoint
@@ -107,25 +143,24 @@ export class AuthService extends APIService {
    * @throws {Error} Throws error if CSRF token is not found
    */
   async signOut(baseUrl: string): Promise<any> {
-    await this.requestCSRFToken().then((data) => {
-      const csrfToken = data?.csrf_token;
+    const data = await this.requestCSRFToken();
+    const csrfToken = data?.csrf_token;
 
-      if (!csrfToken) throw Error("CSRF token not found");
+    if (!csrfToken) throw Error("CSRF token not found");
 
-      const form = document.createElement("form");
-      const element1 = document.createElement("input");
+    const form = document.createElement("form");
+    const element1 = document.createElement("input");
 
-      form.method = "POST";
-      form.action = `${baseUrl}/auth/sign-out/`;
+    form.method = "POST";
+    form.action = `${baseUrl}/auth/sign-out/`;
 
-      element1.value = csrfToken;
-      element1.name = "csrfmiddlewaretoken";
-      element1.type = "hidden";
-      form.appendChild(element1);
+    element1.value = csrfToken;
+    element1.name = "csrfmiddlewaretoken";
+    element1.type = "hidden";
+    form.appendChild(element1);
 
-      document.body.appendChild(form);
+    document.body.appendChild(form);
 
-      form.submit();
-    });
+    form.submit();
   }
 }

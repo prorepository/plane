@@ -7,3 +7,13 @@ from django.apps import AppConfig
 
 class LicenseConfig(AppConfig):
     name = "plane.license"
+
+    def ready(self):
+        # Evict any cached /api/instances/ payload in Redis when the API process starts
+        # so environment changes (e.g. ENABLE_OIDC / ENABLE_LDAP) take effect immediately.
+        try:
+            from plane.utils.cache import invalidate_cache_directly
+
+            invalidate_cache_directly(path="/api/instances/", user=False)
+        except Exception:
+            pass

@@ -35,3 +35,14 @@ export interface IPasswordSignInData {
 export interface ICsrfTokenData {
   csrf_token: string;
 }
+
+export interface ILDAPSignInData {
+  identifier: string;
+  password: string;
+  next_path?: string;
+}
+
+export interface ILDAPSignInResponse {
+  next_path: string;
+  user?: unknown;
+}

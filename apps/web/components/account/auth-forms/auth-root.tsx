@@ -9,6 +9,7 @@ import { observer } from "mobx-react";
 import { useSearchParams } from "next/navigation";
 // plane imports
 import { Banner } from "@makeplane/propel/components/banner";
+import { Button } from "@makeplane/propel/components/button";
 import { OAuthOptions } from "@plane/blocks/auth";
 import { useTranslation } from "@plane/i18n";
 // helpers
@@ -27,6 +28,7 @@ import { useInstance } from "@/hooks/store/use-instance";
 import { TermsAndConditions } from "../terms-and-conditions";
 import { AuthHeader, AuthHeaderBase } from "./auth-header";
 import { AuthFormRoot } from "./form-root";
+import { AuthLdapForm } from "./ldap";
 
 type TAuthRoot = {
   authMode: EAuthModes;
@@ -40,6 +42,7 @@ export const AuthRoot = observer(function AuthRoot(props: TAuthRoot) {
   const invitation_id = searchParams.get("invitation_id");
   const workspaceSlug = searchParams.get("slug");
   const error_code = searchParams.get("error_code");
+  const nextPath = searchParams.get("next_path");
   // props
   const { authMode: currentAuthMode } = props;
   // states
@@ -47,6 +50,7 @@ export const AuthRoot = observer(function AuthRoot(props: TAuthRoot) {
   const [authStep, setAuthStep] = useState<EAuthSteps>(EAuthSteps.EMAIL);
   const [email, setEmail] = useState(emailParam ? emailParam.toString() : "");
   const [errorInfo, setErrorInfo] = useState<TAuthErrorInfo | undefined>(undefined);
+  const [isLdapSelected, setIsLdapSelected] = useState(false);
   // store hooks
   const { config } = useInstance();
   // translation
@@ -54,8 +58,10 @@ export const AuthRoot = observer(function AuthRoot(props: TAuthRoot) {
   // derived values
   const oAuthActionText = authMode === EAuthModes.SIGN_UP ? "Sign up" : "Sign in";
   const { isOAuthEnabled, oAuthOptions } = useOAuthConfig(oAuthActionText);
-  const isEmailBasedAuthEnabled = config?.is_email_password_enabled || config?.is_magic_login_enabled;
-  const noAuthMethodsAvailable = !isOAuthEnabled && !isEmailBasedAuthEnabled;
+  const isEmailBasedAuthEnabled = Boolean(config?.is_email_password_enabled || config?.is_magic_login_enabled);
+  const isLdapEnabled = Boolean(config?.enable_ldap);
+  const showLdapForm = isLdapEnabled && (!isEmailBasedAuthEnabled || isLdapSelected);
+  const noAuthMethodsAvailable = !isOAuthEnabled && !isEmailBasedAuthEnabled && !isLdapEnabled;
 
   useEffect(() => {
     if (!authMode && currentAuthMode) setAuthMode(currentAuthMode);
@@ -63,7 +69,35 @@ export const AuthRoot = observer(function AuthRoot(props: TAuthRoot) {
 
   useEffect(() => {
     if (error_code && authMode) {
-      const errorhandler = authErrorHandler(error_code?.toString() as EAuthenticationErrorCodes);
+      const codeStr = error_code.toString() as EAuthenticationErrorCodes;
+      if (codeStr === EAuthenticationErrorCodes.OIDC_NOT_CONFIGURED) {
+        setErrorInfo({
+          type: EErrorAlertType.BANNER_ALERT,
+          code: codeStr,
+          title: "",
+          message: t("auth.oidc.errors.not_configured"),
+        });
+        return;
+      }
+      if (codeStr === EAuthenticationErrorCodes.OIDC_OAUTH_PROVIDER_ERROR) {
+        setErrorInfo({
+          type: EErrorAlertType.BANNER_ALERT,
+          code: codeStr,
+          title: "",
+          message: t("auth.oidc.errors.provider_error"),
+        });
+        return;
+      }
+      if (codeStr === EAuthenticationErrorCodes.OIDC_EMAIL_REQUIRED) {
+        setErrorInfo({
+          type: EErrorAlertType.BANNER_ALERT,
+          code: codeStr,
+          title: "",
+          message: t("auth.oidc.errors.missing_email"),
+        });
+        return;
+      }
+      const errorhandler = authErrorHandler(codeStr);
       if (errorhandler) {
         // password error handler
         if ([EAuthenticationErrorCodes.AUTHENTICATION_FAILED_SIGN_UP].includes(errorhandler.code)) {
@@ -101,7 +135,7 @@ export const AuthRoot = observer(function AuthRoot(props: TAuthRoot) {
         setErrorInfo(errorhandler);
       }
     }
-  }, [error_code, authMode]);
+  }, [error_code, authMode, t]);
 
   if (!authMode) return <></>;
 
@@ -138,20 +172,37 @@ export const AuthRoot = observer(function AuthRoot(props: TAuthRoot) {
       {isOAuthEnabled && (
         <OAuthOptions
           options={oAuthOptions}
-          compact={authStep === EAuthSteps.PASSWORD}
-          showDivider={isEmailBasedAuthEnabled}
+          compact={authStep === EAuthSteps.PASSWORD && !showLdapForm}
+          showDivider={isEmailBasedAuthEnabled || isLdapEnabled}
         />
       )}
-      {isEmailBasedAuthEnabled && (
-        <AuthFormRoot
-          authStep={authStep}
-          authMode={authMode}
-          email={email}
-          setEmail={(email) => setEmail(email)}
-          setAuthMode={(authMode) => setAuthMode(authMode)}
-          setAuthStep={(authStep) => setAuthStep(authStep)}
-          setErrorInfo={(errorInfo) => setErrorInfo(errorInfo)}
-          currentAuthMode={currentAuthMode}
+      {showLdapForm ? (
+        <AuthLdapForm nextPath={nextPath || undefined} setErrorInfo={(info) => setErrorInfo(info)} />
+      ) : (
+        isEmailBasedAuthEnabled && (
+          <AuthFormRoot
+            authStep={authStep}
+            authMode={authMode}
+            email={email}
+            setEmail={(nextEmail) => setEmail(nextEmail)}
+            setAuthMode={(nextAuthMode) => setAuthMode(nextAuthMode)}
+            setAuthStep={(nextAuthStep) => setAuthStep(nextAuthStep)}
+            setErrorInfo={(nextErrorInfo) => setErrorInfo(nextErrorInfo)}
+            currentAuthMode={currentAuthMode}
+          />
+        )
+      )}
+      {isEmailBasedAuthEnabled && isLdapEnabled && (
+        <Button
+          type="button"
+          variant="secondary"
+          size="lg"
+          stretch="full"
+          onClick={() => {
+            setErrorInfo(undefined);
+            setIsLdapSelected((prev) => !prev);
+          }}
+          label={showLdapForm ? t("auth.ldap.toggle.use_email") : t("auth.ldap.toggle.use_ldap")}
         />
       )}
       <TermsAndConditions authType={authMode} />

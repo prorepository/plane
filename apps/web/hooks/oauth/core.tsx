@@ -7,7 +7,9 @@
 // plane imports
 import { useSearchParams } from "next/navigation";
 import { useTheme } from "next-themes";
+import { LockOutline } from "@makeplane/propel/icons";
 import { API_BASE_URL } from "@plane/constants";
+import { useTranslation } from "@plane/i18n";
 import type { TOAuthConfigs, TOAuthOption } from "@plane/types";
 // assets
 import giteaLogo from "@/app/assets/logos/gitea-logo.svg?url";
@@ -29,15 +31,29 @@ export const useCoreOAuthConfig = (oauthActionText: string): TOAuthConfigs => {
   const { resolvedTheme } = useTheme();
   // store hooks
   const { config } = useInstance();
+  const { t } = useTranslation();
   // derived values
   const isOAuthEnabled =
     (config &&
-      (config?.is_google_enabled ||
+      (Boolean(config?.enable_oidc) ||
+        config?.is_google_enabled ||
         config?.is_github_enabled ||
         config?.is_gitlab_enabled ||
         config?.is_gitea_enabled)) ||
     false;
   const oAuthOptions: TOAuthOption[] = [
+    {
+      id: "oidc",
+      text: t("auth.oidc.continue_with", {
+        // i18n-ignore: default identity provider brand name
+        providerName: config?.oidc_provider_name || "Keycloak",
+      }),
+      icon: <LockOutline className="size-[18px] text-secondary" aria-hidden />,
+      onClick: () => {
+        window.location.assign(`${API_BASE_URL}/auth/oidc/${nextPathQuery}`);
+      },
+      enabled: Boolean(config?.enable_oidc),
+    },
     {
       id: "google",
       text: `${oauthActionText} with Google`,

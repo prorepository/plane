@@ -6,7 +6,13 @@
 
 // types
 import { API_BASE_URL } from "@plane/constants";
-import type { ICsrfTokenData, IEmailCheckData, IEmailCheckResponse } from "@plane/types";
+import type {
+  ICsrfTokenData,
+  IEmailCheckData,
+  IEmailCheckResponse,
+  ILDAPSignInData,
+  ILDAPSignInResponse,
+} from "@plane/types";
 // helpers
 // services
 import { APIService } from "@/services/api.service";
@@ -17,7 +23,7 @@ export class AuthService extends APIService {
   }
 
   async requestCSRFToken(): Promise<ICsrfTokenData> {
-    return this.get("/auth/get-csrf-token/")
+    return this.get("/auth/get-csrf-token/", {}, { validateStatus: null })
       .then((response) => response.data)
       .catch((error) => {
         throw error;
@@ -56,6 +62,32 @@ export class AuthService extends APIService {
       .then((response) => response?.data)
       .catch((error) => {
         throw error?.response?.data;
+      });
+  }
+
+  async ldapSignIn(data: ILDAPSignInData, csrfToken?: string): Promise<ILDAPSignInResponse> {
+    let token = csrfToken;
+    if (!token) {
+      const csrfData = await this.requestCSRFToken();
+      token = csrfData?.csrf_token;
+    }
+
+    return this.post("/auth/ldap/", data, {
+      headers: token
+        ? {
+            "X-CSRFTOKEN": token,
+          }
+        : {},
+      validateStatus: null,
+    })
+      .then((response) => {
+        if (response.status >= 400) {
+          throw response?.data;
+        }
+        return response?.data;
+      })
+      .catch((error) => {
+        throw error?.response?.data ?? error;
       });
   }
 

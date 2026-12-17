@@ -79,6 +79,7 @@ dependencies = [
     "drf-spectacular==0.29.0",
     # html sanitizer
     "nh3==0.3.8",
+    "ldap3==2.9.1",
 ]
 
 [dependency-groups]

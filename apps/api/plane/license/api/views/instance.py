@@ -15,6 +15,7 @@ from rest_framework.response import Response
 
 # Module imports
 from plane.app.views import BaseAPIView
+from plane.authentication.provider.custom import get_ldap_config, get_oidc_config
 from plane.db.models import Workspace
 from plane.license.api.permissions import InstanceAdminPermission
 from plane.license.api.serializers import InstanceSerializer
@@ -31,9 +32,8 @@ class InstanceEndpoint(BaseAPIView):
             return [InstanceAdminPermission()]
         return [AllowAny()]
 
-    @cache_response(60 * 60 * 2, user=False)
-    @method_decorator(cache_control(private=True, max_age=12))
-    def get(self, request):
+    @cache_response(60 * 60 * 2, path="/api/instances/", user=False)
+    def _get_cached_instance_response(self, request):
         instance = Instance.objects.first()
 
         # get the instance
@@ -125,6 +125,11 @@ class InstanceEndpoint(BaseAPIView):
         data["is_gitea_enabled"] = IS_GITEA_ENABLED == "1"
         data["is_magic_login_enabled"] = ENABLE_MAGIC_LINK_LOGIN == "1"
         data["is_email_password_enabled"] = ENABLE_EMAIL_PASSWORD == "1"
+        oidc_config = get_oidc_config()
+        ldap_config = get_ldap_config()
+        data["enable_oidc"] = oidc_config["enable_oidc"]
+        data["oidc_provider_name"] = oidc_config["oidc_provider_name"]
+        data["enable_ldap"] = ldap_config["enable_ldap"]
 
         # Github app name
         data["github_app_name"] = str(GITHUB_APP_NAME)
@@ -157,6 +162,23 @@ class InstanceEndpoint(BaseAPIView):
 
         response_data = {"config": data, "instance": instance_data}
         return Response(response_data, status=status.HTTP_200_OK)
+
+    @method_decorator(cache_control(private=True, max_age=12))
+    def get(self, request):
+        response = self._get_cached_instance_response(request)
+        if isinstance(response.data, dict) and isinstance(response.data.get("config"), dict):
+            oidc_config = get_oidc_config()
+            ldap_config = get_ldap_config()
+            response.data = {
+                **response.data,
+                "config": {
+                    **response.data["config"],
+                    "enable_oidc": oidc_config["enable_oidc"],
+                    "oidc_provider_name": oidc_config["oidc_provider_name"],
+                    "enable_ldap": ldap_config["enable_ldap"],
+                },
+            }
+        return response
 
     @invalidate_cache(path="/api/instances/", user=False)
     def patch(self, request):

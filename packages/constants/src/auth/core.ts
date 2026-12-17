@@ -13,4 +13,8 @@ export const CORE_LOGIN_MEDIUM_LABELS: Record<TCoreLoginMediums, string> = {
   gitlab: "GitLab",
   google: "Google",
   gitea: "Gitea",
+  // i18n-ignore: protocol acronym
+  oidc: "OIDC",
+  // i18n-ignore: protocol acronym
+  ldap: "LDAP",
 };
